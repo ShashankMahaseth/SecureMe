@@ -58,6 +58,8 @@ dependencies {
     // Firebase
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.database)
+    implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
     
     // Hilt
