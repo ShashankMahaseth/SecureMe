@@ -1,5 +1,6 @@
 package com.example.secureme.presentation.pin
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.secureme.core.PinValidator
@@ -12,7 +13,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class CreatePinViewModel @Inject constructor() : ViewModel() {
+class CreatePinViewModel @Inject constructor(
+    private val savedStateHandle: SavedStateHandle
+) : ViewModel() {
+
+    val pinType: String = savedStateHandle.get<String>("pinType") ?: "auth_pin"
 
     private val _uiState = MutableStateFlow<CreatePinUiState>(CreatePinUiState.Idle)
     val uiState = _uiState.asStateFlow()

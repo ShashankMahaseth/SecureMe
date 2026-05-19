@@ -16,11 +16,36 @@ class LocationRepositoryImpl @Inject constructor(
 ) : LocationRepository {
 
     override suspend fun updateLiveLocation(uid: String, location: LocationData): Result<Unit> = try {
+        // PROFESSIONAL FIX: Use updateChildren to prevent overwriting existing fields like 'isGpsEnabled'
+        val updates = hashMapOf<String, Any>(
+            "latitude" to location.latitude,
+            "longitude" to location.longitude,
+            "deviceName" to location.deviceName,
+            "deviceManufacturer" to location.deviceManufacturer,
+            "batteryPercentage" to location.batteryPercentage,
+            "timestamp" to location.timestamp,
+            "isGpsEnabled" to location.isGpsEnabled,
+            "speed" to location.speed,
+            "accuracy" to location.accuracy
+        )
+        
         database.getReference("locations")
             .child(uid)
-            .setValue(location)
+            .updateChildren(updates)
             .await()
+
         dataStoreManager.setLastSyncTime(System.currentTimeMillis())
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    override suspend fun updateGpsStatus(uid: String, isEnabled: Boolean): Result<Unit> = try {
+        database.getReference("locations")
+            .child(uid)
+            .child("isGpsEnabled")
+            .setValue(isEnabled)
+            .await()
         Result.success(Unit)
     } catch (e: Exception) {
         Result.failure(e)

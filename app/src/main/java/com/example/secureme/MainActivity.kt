@@ -58,8 +58,19 @@ class MainActivity : FragmentActivity() {
             // Auto-lock when app moves to background
             LaunchedEffect(Unit) {
                 appLifecycleObserver.setListener {
-                    // Navigate to Splash to trigger re-authentication flow
-                    navController.navigate(Screen.Splash.route) {
+                    // Navigate directly to PinEntry to trigger instant re-authentication
+                    navController.navigate(Screen.PinEntry.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            }
+
+            // Route dynamically if started with reset request from lock overlay
+            val resetType = intent?.getStringExtra("RESET_TYPE")
+            LaunchedEffect(resetType) {
+                if (!resetType.isNullOrEmpty()) {
+                    intent?.removeExtra("RESET_TYPE")
+                    navController.navigate(Screen.Phone.createRoute(resetType)) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
@@ -85,7 +96,8 @@ class MainActivity : FragmentActivity() {
             // Inactivity Session Management
             LaunchedEffect(Unit) {
                 sessionManager.startTracking {
-                    navController.navigate(Screen.Splash.route) {
+                    // Navigate directly to PinEntry to trigger instant re-authentication
+                    navController.navigate(Screen.PinEntry.route) {
                         popUpTo(0) { inclusive = true }
                     }
                 }

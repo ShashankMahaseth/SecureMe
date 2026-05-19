@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.secureme.presentation.components.PinIndicator
 import com.example.secureme.presentation.components.PinKeypad
+import com.example.secureme.ui.theme.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun CreatePinScreen(
@@ -22,6 +25,7 @@ fun CreatePinScreen(
     var pin by remember { mutableStateOf("") }
     val uiState by viewModel.uiState.collectAsState()
     val maxDigits = 4
+    val pinType = viewModel.pinType
 
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect { event ->
@@ -34,6 +38,7 @@ fun CreatePinScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(DarkBackground)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -46,21 +51,23 @@ fun CreatePinScreen(
                 imageVector = Icons.Default.Security,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
+                tint = CyberGreen
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Create PIN",
+                text = if (pinType == "app_lock_pin") "Set App Lock PIN" else "Set App PIN",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold
             )
 
             Text(
-                text = "Set a 4-digit PIN for quick access",
+                text = if (pinType == "app_lock_pin") "Set a separate 4-digit PIN to protect other apps" else "Set a 4-digit PIN to secure this app",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.Gray,
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(48.dp))

@@ -4,8 +4,9 @@ import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.location.Location
+import android.location.LocationManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
@@ -24,15 +25,16 @@ class LocationService : Service() {
     @Inject lateinit var locationRepository: LocationRepository
     @Inject lateinit var authRepository: AuthRepository
     @Inject lateinit var notificationHelper: NotificationHelper
+    @Inject lateinit var fusedLocationClient: FusedLocationProviderClient
 
-    private lateinit var fusedLocationClient: FusedLocationProviderClient
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var locationCallback: LocationCallback? = null
+    private var pulseJob: Job? = null
+    private var pulseCounter = 0
 
     override fun onCreate() {
         super.onCreate()
-        fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        notificationHelper.createNotificationChannel()
+        notificationHelper.createNotificationChannels()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -45,11 +47,29 @@ class LocationService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun startTracking() {
-        val notification = notificationHelper.buildNotification()
-        startForeground(NotificationHelper.NOTIFICATION_ID, notification)
+        // TACTICAL PULSE: Initiate periodic notification updates for cybersecurity specialist feel
+        pulseJob?.cancel()
+        pulseJob = serviceScope.launch {
+            while (isActive) {
+                notificationHelper.updateLocationNotification(pulseCounter++)
+                delay(1500L) // Tactical frequency for scanning/transmitting effect
+            }
+        }
 
-        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 20000L)
-            .setMinUpdateIntervalMillis(15000L)
+        val notification = notificationHelper.buildNotification(pulseCounter)
+        
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NotificationHelper.LOCATION_NOTIFICATION_ID, 
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            )
+        } else {
+            startForeground(NotificationHelper.LOCATION_NOTIFICATION_ID, notification)
+        }
+
+        val locationRequest = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 4000L)
+            .setMinUpdateIntervalMillis(2000L)
             .build()
 
         locationCallback = object : LocationCallback() {
@@ -71,6 +91,9 @@ class LocationService : Service() {
         val uid = authRepository.getCurrentUser() ?: return
         val batteryManager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val batteryLevel = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val isGpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
 
         val locationData = LocationData(
             latitude = location.latitude,
@@ -79,7 +102,7 @@ class LocationService : Service() {
             deviceManufacturer = Build.MANUFACTURER,
             batteryPercentage = batteryLevel,
             timestamp = System.currentTimeMillis(),
-            isGpsEnabled = true,
+            isGpsEnabled = isGpsEnabled,
             speed = location.speed,
             accuracy = location.accuracy
         )
@@ -90,15 +113,17 @@ class LocationService : Service() {
     }
 
     private fun stopTracking() {
+        pulseJob?.cancel()
         locationCallback?.let {
             fusedLocationClient.removeLocationUpdates(it)
         }
-        stopForeground(true)
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        pulseJob?.cancel()
         serviceScope.cancel()
     }
 

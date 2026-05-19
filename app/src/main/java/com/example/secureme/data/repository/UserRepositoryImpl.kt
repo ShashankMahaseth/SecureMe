@@ -3,8 +3,10 @@ package com.example.secureme.data.repository
 import com.example.secureme.domain.model.LoginActivity
 import com.example.secureme.domain.model.User
 import com.example.secureme.domain.repository.UserRepository
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
+import java.util.Date
 import javax.inject.Inject
 
 class UserRepositoryImpl @Inject constructor(
@@ -46,14 +48,29 @@ class UserRepositoryImpl @Inject constructor(
         Result.failure(e)
     }
 
+    override suspend fun updateAppLockPin(uid: String, encryptedPin: String, pinIv: String): Result<Unit> = try {
+        firestore.collection("users")
+            .document(uid)
+            .update(
+                mapOf(
+                    "encryptedAppLockPin" to encryptedPin,
+                    "appLockPinIv" to pinIv
+                )
+            )
+            .await()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     override suspend fun updateDeviceIp(uid: String, ip: String): Result<Unit> = try {
         firestore.collection("users")
             .document(uid)
             .update(
                 mapOf(
                     "deviceIp" to ip,
-                    "lastLogin" to System.currentTimeMillis(),
-                    "loginCount" to com.google.firebase.firestore.FieldValue.increment(1)
+                    "lastLogin" to FieldValue.serverTimestamp(),
+                    "loginCount" to FieldValue.increment(1)
                 )
             )
             .await()

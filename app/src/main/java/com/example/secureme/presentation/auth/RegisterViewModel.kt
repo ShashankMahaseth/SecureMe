@@ -62,8 +62,8 @@ class RegisterViewModel @Inject constructor(
                 phone = phone,
                 dob = dob,
                 gender = gender,
-                createdAt = System.currentTimeMillis(),
-                lastLogin = System.currentTimeMillis(),
+                createdAt = null, // Handled by @ServerTimestamp
+                lastLogin = null, // Handled by @ServerTimestamp
                 deviceInfo = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
                 deviceIp = NetworkUtils.getLocalIpAddress()
             )

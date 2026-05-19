@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.secureme.data.local.SecureDataStore
 import com.example.secureme.domain.usecase.VerifyPinUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import com.example.secureme.domain.repository.AuthRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -15,7 +18,8 @@ import javax.inject.Inject
 @HiltViewModel
 class PinEntryViewModel @Inject constructor(
     private val verifyPinUseCase: VerifyPinUseCase,
-    private val secureDataStore: SecureDataStore
+    private val secureDataStore: SecureDataStore,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<PinEntryUiState>(PinEntryUiState.Idle)
@@ -24,62 +28,83 @@ class PinEntryViewModel @Inject constructor(
     private val _navigationEvent = MutableSharedFlow<PinEntryNavigation>()
     val navigationEvent = _navigationEvent.asSharedFlow()
 
-    private var retryCount = 0
-    private val MAX_RETRIES = 5
-    private val LOCKOUT_DURATION = 30 * 1000L // 30 seconds for demo, could be longer
+    private val _captureSignal = MutableSharedFlow<String>()
+    val captureSignal = _captureSignal.asSharedFlow()
+
+    private val _lockoutTimeRemaining = MutableStateFlow(0L)
+    val lockoutTimeRemaining = _lockoutTimeRemaining.asStateFlow()
+
+    private val _showAlert = MutableSharedFlow<String>()
+    val showAlert = _showAlert.asSharedFlow()
+
+    private var timerJob: Job? = null
+    private val INITIAL_LOCKOUT = 30000L // 30 seconds
 
     init {
         checkLockout()
     }
 
     private fun checkLockout() {
-        val lockoutTime = secureDataStore.getLockoutTimestamp()
+        val lockoutTimestamp = secureDataStore.getLockoutTimestamp()
+        val duration = secureDataStore.getLockoutDuration().takeIf { it > 0 } ?: INITIAL_LOCKOUT
         val currentTime = System.currentTimeMillis()
-        if (currentTime < lockoutTime + LOCKOUT_DURATION) {
-            val remaining = (lockoutTime + LOCKOUT_DURATION - currentTime) / 1000
-            _uiState.value = PinEntryUiState.Error("App locked. Try again in $remaining seconds.")
+        
+        if (currentTime < lockoutTimestamp + duration) {
+            startTimer(lockoutTimestamp + duration - currentTime)
+        } else {
+            _uiState.value = PinEntryUiState.Idle
+        }
+    }
+
+    private fun startTimer(initialTimeMs: Long) {
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            var remaining = initialTimeMs
+            while (remaining > 0) {
+                _lockoutTimeRemaining.value = remaining / 1000
+                _uiState.value = PinEntryUiState.Error("Tactical Lockout: Try again in ${_lockoutTimeRemaining.value}s")
+                delay(1000)
+                remaining -= 1000
+            }
+            _lockoutTimeRemaining.value = 0
+            _uiState.value = PinEntryUiState.Idle
         }
     }
 
     fun verifyPin(pin: String) {
-        val lockoutTime = secureDataStore.getLockoutTimestamp()
-        if (System.currentTimeMillis() < lockoutTime + LOCKOUT_DURATION) {
-            checkLockout()
-            return
-        }
-
-        if (pin.length < 4) return
+        if (_lockoutTimeRemaining.value > 0) return
 
         viewModelScope.launch {
             _uiState.value = PinEntryUiState.Loading
             val isValid = verifyPinUseCase(pin)
             
             if (isValid) {
-                retryCount = 0
+                secureDataStore.setFailedAttempts(0)
+                secureDataStore.setLockoutDuration(INITIAL_LOCKOUT)
                 _uiState.value = PinEntryUiState.Success
+                // Compulsory Biometric: Always navigate to FingerprintAuth after successful PIN
                 _navigationEvent.emit(PinEntryNavigation.ToFingerprintAuth)
             } else {
-                retryCount++
-                if (retryCount >= MAX_RETRIES) {
+                val attempts = secureDataStore.getFailedAttempts() + 1
+                secureDataStore.setFailedAttempts(attempts)
+                
+                // Professional Protocol: Capture culprit on 3rd attempt and every attempt after that
+                if (attempts >= 3) {
+                    val uid = authRepository.getCurrentUser() ?: "unknown"
+                    _captureSignal.emit(uid)
+                    
+                    val currentDuration = secureDataStore.getLockoutDuration().takeIf { it > 0 } ?: INITIAL_LOCKOUT
                     secureDataStore.setLockoutTimestamp(System.currentTimeMillis())
-                    retryCount = 0
-                    _uiState.value = PinEntryUiState.Error("Too many attempts. App locked for 30s.")
+                    
+                    _showAlert.emit("Alert: Max attempts reached. System locked for ${currentDuration / 1000}s.")
+                    startTimer(currentDuration)
+                    
+                    // Requirement: Incremental Increase (30s -> 1m -> 2m...)
+                    secureDataStore.setLockoutDuration(currentDuration * 2)
                 } else {
-                    _uiState.value = PinEntryUiState.Error("Incorrect PIN. Attempt $retryCount/$MAX_RETRIES")
+                    _uiState.value = PinEntryUiState.Error("Incorrect PIN. Attempt $attempts/3")
                 }
             }
         }
     }
-}
-
-sealed class PinEntryUiState {
-    object Idle : PinEntryUiState()
-    object Loading : PinEntryUiState()
-    object Success : PinEntryUiState()
-    data class Error(val message: String) : PinEntryUiState()
-}
-
-sealed class PinEntryNavigation {
-    object ToFingerprintAuth : PinEntryNavigation()
-    object ToDashboard : PinEntryNavigation()
 }

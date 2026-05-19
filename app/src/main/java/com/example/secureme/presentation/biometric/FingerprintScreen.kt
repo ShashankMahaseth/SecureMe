@@ -17,6 +17,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.secureme.core.BiometricAuthenticator
 import kotlinx.coroutines.launch
+import com.example.secureme.ui.theme.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun FingerprintScreen(
@@ -62,6 +66,7 @@ fun FingerprintScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(DarkBackground)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -70,23 +75,24 @@ fun FingerprintScreen(
             imageVector = Icons.Default.Fingerprint,
             contentDescription = null,
             modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = CyberGreen
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = if (isEnrollment) "Secure with Biometrics" else "Security Check",
+            text = if (isEnrollment) "Biometric Enrollment" else "Security Check",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
+            color = Color.White,
+            fontWeight = FontWeight.ExtraBold
         )
 
         Text(
             text = if (isEnrollment) 
-                "Biometric authentication is compulsory for SecureMe. Please scan your fingerprint to continue." 
-                else "Please authenticate to access your secure dashboard.",
+                "Biometric authentication is required for SecureMe. Please scan your fingerprint to establish identity." 
+                else "Please authenticate to access your tactical security dashboard.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Color.Gray,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
@@ -125,9 +131,16 @@ fun FingerprintScreen(
                     biometricAuthenticator.openBiometricSettings(context)
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(56.dp)
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = CyberGreen),
+            shape = RoundedCornerShape(14.dp)
         ) {
-            Text(if (isEnrollment) "Enable Fingerprint" else "Unlock Now", fontSize = 16.sp)
+            Text(
+                if (isEnrollment) "INITIALIZE BIOMETRICS" else "AUTHORIZE ACCESS",
+                color = DarkBackground,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp
+            )
         }
     }
 }

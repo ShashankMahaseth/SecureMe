@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.secureme.domain.model.User
 import com.example.secureme.domain.repository.AuthRepository
 import com.example.secureme.domain.usecase.GetUserUseCase
+import com.example.secureme.data.local.SecureDataStore
+import com.example.secureme.domain.usecase.VerifyPinUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,7 +18,9 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val getUserUseCase: GetUserUseCase
+    private val getUserUseCase: GetUserUseCase,
+    private val verifyPinUseCase: VerifyPinUseCase,
+    private val secureDataStore: SecureDataStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ProfileUiState>(ProfileUiState.Loading)
@@ -39,6 +43,22 @@ class ProfileViewModel @Inject constructor(
                 _uiState.value = ProfileUiState.Error("Failed to load profile")
             }
         }
+    }
+
+    fun logout() {
+        authRepository.signOut()
+    }
+
+    fun verifyPin(pin: String): Boolean {
+        return verifyPinUseCase(pin)
+    }
+
+    fun isBiometricEnabled(): Boolean {
+        return secureDataStore.isBiometricEnabled()
+    }
+
+    fun getUserId(): String {
+        return authRepository.getCurrentUser() ?: "unknown"
     }
 
     private fun getLocalIpAddress(): String {

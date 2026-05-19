@@ -12,21 +12,28 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.secureme.presentation.components.PinIndicator
 import com.example.secureme.presentation.components.PinKeypad
+import com.example.secureme.ui.theme.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun ConfirmPinScreen(
     originalPin: String,
     viewModel: ConfirmPinViewModel = hiltViewModel(),
-    onNavigateToFingerprint: () -> Unit
+    onNavigateToFingerprint: () -> Unit,
+    onNavigateToAppLock: () -> Unit
 ) {
     var confirmedPin by remember { mutableStateOf("") }
     val uiState by viewModel.uiState.collectAsState()
     val maxDigits = 4
+    val pinType = viewModel.pinType
 
     LaunchedEffect(Unit) {
         viewModel.navigationEvent.collect { event ->
             when (event) {
                 ConfirmPinNavigation.ToFingerprint -> onNavigateToFingerprint()
+                ConfirmPinNavigation.ToAppLock -> onNavigateToAppLock()
             }
         }
     }
@@ -34,6 +41,7 @@ fun ConfirmPinScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(DarkBackground)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -46,21 +54,23 @@ fun ConfirmPinScreen(
                 imageVector = Icons.Default.CheckCircle,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
+                tint = CyberGreen
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Confirm PIN",
+                text = if (pinType == "app_lock_pin") "Confirm App Lock PIN" else "Confirm App PIN",
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold
             )
 
             Text(
-                text = "Re-enter your PIN to confirm",
+                text = if (pinType == "app_lock_pin") "Please re-enter your new App Lock PIN to confirm" else "Please re-enter your PIN to confirm",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = Color.Gray,
+                textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(48.dp))
