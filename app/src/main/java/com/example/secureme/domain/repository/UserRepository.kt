@@ -12,4 +12,5 @@ interface UserRepository {
     suspend fun updateDeviceIp(uid: String, ip: String): Result<Unit>
     suspend fun recordLoginActivity(uid: String, activity: LoginActivity): Result<Unit>
     suspend fun getRecentActivities(uid: String, limit: Long = 10): Result<List<LoginActivity>>
+    suspend fun updateProfileImage(uid: String, imageUrl: String): Result<Unit>
 }

@@ -21,5 +21,6 @@ data class User(
     val pinIv: String = "",
     val loginCount: Int = 1,
     val encryptedAppLockPin: String = "",
-    val appLockPinIv: String = ""
+    val appLockPinIv: String = "",
+    val profileImg: String = ""
 )

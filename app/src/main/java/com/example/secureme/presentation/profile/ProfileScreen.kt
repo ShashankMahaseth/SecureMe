@@ -33,6 +33,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.secureme.presentation.components.SecurityVerificationDialog
 import com.example.secureme.ui.theme.*
 import java.util.Calendar
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 
 @Composable
 fun ProfileScreen(
@@ -43,6 +49,36 @@ fun ProfileScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
+    val isUploadingImage by viewModel.isUploadingImage.collectAsState()
+    val cropImageLauncher = rememberLauncherForActivityResult(
+        contract = com.canhub.cropper.CropImageContract(),
+        onResult = { result ->
+            if (result.isSuccessful) {
+                result.uriContent?.let { croppedUri ->
+                    viewModel.uploadProfileImage(context, croppedUri)
+                }
+            }
+        }
+    )
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            uri?.let { sourceUri ->
+                cropImageLauncher.launch(
+                    com.canhub.cropper.CropImageContractOptions(
+                        uri = sourceUri,
+                        cropImageOptions = com.canhub.cropper.CropImageOptions(
+                            guidelines = com.canhub.cropper.CropImageView.Guidelines.ON,
+                            aspectRatioX = 1,
+                            aspectRatioY = 1,
+                            fixAspectRatio = true,
+                            cropShape = com.canhub.cropper.CropImageView.CropShape.OVAL
+                        )
+                    )
+                )
+            }
+        }
+    )
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showUninstallDialog by remember { mutableStateOf(false) }
     var showSecurityVerifyDialog by remember { mutableStateOf(false) }
@@ -154,53 +190,54 @@ fun ProfileScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DarkBackground)
-    ) {
-        Column(
+    if (uiState is ProfileUiState.Loading) {
+        com.example.secureme.presentation.components.ProfileSkeleton()
+    } else {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp)
+                .background(DarkBackground)
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Header with Back Button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 24.dp)
             ) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(CardBackground, CircleShape)
+                Spacer(modifier = Modifier.height(24.dp))
+                
+                // Header with Back Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(CardBackground, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                    Text(
+                        text = "Profile Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 16.dp)
                     )
                 }
-                Text(
-                    text = "Profile Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 16.dp)
-                )
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(32.dp))
 
-            when (val state = uiState) {
-                is ProfileUiState.Loading -> {
-                    Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = CyberGreen)
+                when (val state = uiState) {
+                    is ProfileUiState.Loading -> {
+                        // Handled at root level
                     }
-                }
                 is ProfileUiState.Error -> {
                     Text(
                         text = state.message,
@@ -224,12 +261,37 @@ fun ProfileScreen(
                                 .border(2.dp, Brush.linearGradient(listOf(CyberGreen, Color.Transparent)), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = null,
-                                modifier = Modifier.size(60.dp),
-                                tint = CyberGreen
-                            )
+                            if (user.profileImg.isNotEmpty()) {
+                                AsyncImage(
+                                    model = user.profileImg,
+                                    contentDescription = "Profile Photo",
+                                    modifier = Modifier
+                                        .size(120.dp)
+                                        .clip(CircleShape),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(60.dp),
+                                    tint = CyberGreen
+                                )
+                            }
+
+                            if (isUploadingImage) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = CyberGreen,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
+                            }
                             
                             // Edit Badge
                             Box(
@@ -237,7 +299,12 @@ fun ProfileScreen(
                                     .align(Alignment.BottomEnd)
                                     .size(32.dp)
                                     .background(CyberGreen, CircleShape)
-                                    .border(2.dp, DarkBackground, CircleShape),
+                                    .border(2.dp, DarkBackground, CircleShape)
+                                    .clickable {
+                                        photoPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -424,6 +491,7 @@ fun ProfileScreen(
             }
         }
     }
+}
 }
 
 @Composable

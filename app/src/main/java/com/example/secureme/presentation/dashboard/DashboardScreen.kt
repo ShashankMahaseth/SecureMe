@@ -36,6 +36,8 @@ import com.example.secureme.presentation.components.SecurityVerificationDialog
 import com.example.secureme.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.*
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 
 @Composable
 fun DashboardScreen(
@@ -166,107 +168,111 @@ fun DashboardScreen(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(DarkBackground)
-    ) {
-        LazyColumn(
+    if (user == null) {
+        com.example.secureme.presentation.components.DashboardSkeleton()
+    } else {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp),
-            contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp)
+                .background(DarkBackground)
         ) {
-            item {
-                HeaderSection(user, onNavigateToProfile)
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-
-            item {
-                SecurityStatusCard(user, isTrackingEnabled)
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-
-            item {
-                Text(
-                    text = "Security Controls",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ActionCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Device Tracking",
-                            subtitle = if (isTrackingEnabled) "Tracking is On" else "Tracking is Off",
-                            icon = Icons.Default.GpsFixed,
-                            color = CyberGreen,
-                            isEnabled = isTrackingEnabled,
-                            onToggle = {
-                                showSecurityVerifyDialog = true
-                            }
-                        )
-                        ActionCard(
-                            modifier = Modifier.weight(1f),
-                            title = "Lock Apps",
-                            subtitle = "Protect your apps",
-                            icon = Icons.Default.Lock,
-                            color = LightPurple,
-                            onAction = onNavigateToAppLock
-                        )
-                    }
-                    ActionCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        title = "Update PIN",
-                        subtitle = "Change your security PIN",
-                        icon = Icons.Default.Password,
-                        color = CyberBlue,
-                        onAction = onNavigateToChangePin
-                    )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(top = 24.dp, bottom = 24.dp)
+            ) {
+                item {
+                    HeaderSection(user, onNavigateToProfile)
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(32.dp))
-            }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                item {
+                    SecurityStatusCard(user, isTrackingEnabled)
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                item {
                     Text(
-                        text = "Recent Activity",
+                        text = "Security Controls",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         fontWeight = FontWeight.Bold
                     )
-                    
-                    if (activities.size > 3) {
-                        TextButton(onClick = { showAllActivities = !showAllActivities }) {
-                            Text(
-                                text = if (showAllActivities) "Show Less" else "View All",
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ActionCard(
+                                modifier = Modifier.weight(1f),
+                                title = "Device Tracking",
+                                subtitle = if (isTrackingEnabled) "Tracking is On" else "Tracking is Off",
+                                icon = Icons.Default.GpsFixed,
                                 color = CyberGreen,
-                                style = MaterialTheme.typography.labelLarge
+                                isEnabled = isTrackingEnabled,
+                                onToggle = {
+                                    showSecurityVerifyDialog = true
+                                }
+                            )
+                            ActionCard(
+                                modifier = Modifier.weight(1f),
+                                title = "Lock Apps",
+                                subtitle = "Protect your apps",
+                                icon = Icons.Default.Lock,
+                                color = LightPurple,
+                                onAction = onNavigateToAppLock
                             )
                         }
+                        ActionCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            title = "Update PIN",
+                            subtitle = "Change your security PIN",
+                            icon = Icons.Default.Password,
+                            color = CyberBlue,
+                            onAction = onNavigateToChangePin
+                        )
                     }
+                    Spacer(modifier = Modifier.height(32.dp))
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
 
-            if (activities.isEmpty()) {
                 item {
-                    EmptyActivityView()
-                }
-            } else {
-                val displayActivities = if (showAllActivities) activities else activities.take(3)
-                items(displayActivities) { activity ->
-                    ActivityItem(activity)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent Activity",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        
+                        if (activities.size > 3) {
+                            TextButton(onClick = { showAllActivities = !showAllActivities }) {
+                                Text(
+                                    text = if (showAllActivities) "Show Less" else "View All",
+                                    color = CyberGreen,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
+                }
+
+                if (activities.isEmpty()) {
+                    item {
+                        EmptyActivityView()
+                    }
+                } else {
+                    val displayActivities = if (showAllActivities) activities else activities.take(3)
+                    items(displayActivities) { activity ->
+                        ActivityItem(activity)
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                 }
             }
         }
@@ -300,11 +306,22 @@ private fun HeaderSection(user: User?, onProfileClick: () -> Unit) {
                 .size(48.dp)
                 .background(CardBackground, CircleShape)
         ) {
-            Icon(
-                imageVector = Icons.Default.Person,
-                contentDescription = "Profile",
-                tint = CyberGreen
-            )
+            if (user?.profileImg?.isNotEmpty() == true) {
+                AsyncImage(
+                    model = user.profileImg,
+                    contentDescription = "Profile",
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Person,
+                    contentDescription = "Profile",
+                    tint = CyberGreen
+                )
+            }
         }
     }
 }

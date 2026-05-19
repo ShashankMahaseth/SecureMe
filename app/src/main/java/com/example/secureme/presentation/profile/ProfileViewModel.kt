@@ -7,6 +7,7 @@ import com.example.secureme.domain.repository.AuthRepository
 import com.example.secureme.domain.usecase.GetUserUseCase
 import com.example.secureme.data.local.SecureDataStore
 import com.example.secureme.domain.usecase.VerifyPinUseCase
+import com.example.secureme.domain.repository.UserRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val userRepository: UserRepository,
     private val getUserUseCase: GetUserUseCase,
     private val verifyPinUseCase: VerifyPinUseCase,
     private val secureDataStore: SecureDataStore
@@ -42,6 +44,31 @@ class ProfileViewModel @Inject constructor(
             }.onFailure {
                 _uiState.value = ProfileUiState.Error("Failed to load profile")
             }
+        }
+    }
+
+    private val _isUploadingImage = MutableStateFlow(false)
+    val isUploadingImage = _isUploadingImage.asStateFlow()
+
+    fun uploadProfileImage(context: android.content.Context, uri: android.net.Uri) {
+        val uid = authRepository.getCurrentUser() ?: return
+        viewModelScope.launch {
+            _isUploadingImage.value = true
+            com.example.secureme.core.CloudinaryHelper.uploadProfileImage(context, uri)
+                .onSuccess { imageUrl ->
+                    userRepository.updateProfileImage(uid, imageUrl)
+                        .onSuccess {
+                            fetchUserProfile()
+                        }
+                        .onFailure { error ->
+                            _uiState.value = ProfileUiState.Error("Failed to save image URL: ${error.message}")
+                        }
+                    _isUploadingImage.value = false
+                }
+                .onFailure { error ->
+                    _uiState.value = ProfileUiState.Error("Upload failed: ${error.message}")
+                    _isUploadingImage.value = false
+                }
         }
     }
 

@@ -103,4 +103,14 @@ class UserRepositoryImpl @Inject constructor(
     } catch (e: Exception) {
         Result.failure(e)
     }
+
+    override suspend fun updateProfileImage(uid: String, imageUrl: String): Result<Unit> = try {
+        firestore.collection("users")
+            .document(uid)
+            .update("profileImg", imageUrl)
+            .await()
+        Result.success(Unit)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
 }
